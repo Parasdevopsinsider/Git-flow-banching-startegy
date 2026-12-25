@@ -60,7 +60,8 @@ stages:
             command: 'custom'
             workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
             outputTo: 'console'
-            customCommand: 'fmt -check -recursive'
+            customCommand: 'fmt'
+            commandOptions: '-check -recursive'
             environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
         - task: TerraformTask@5
           inputs:
