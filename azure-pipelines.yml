@@ -1,0 +1,155 @@
+trigger:
+ branches:
+   include:
+     - main
+
+pool: gitflow_pool
+
+variables:
+  serviceConnection: 'Git-Flow-Service-Connection'
+  resourceGroup: 'rg-state-001'
+  storageAccount: 'tfstate002'
+  containerName: 'tfstate'
+
+parameters:
+- name: environment
+  displayName: Select Environment
+  type: string
+  default: dev
+  values:
+    - dev
+    - test
+    - prod
+    
+stages:
+  - stage: terraform_install_initfmtvalidateplan
+
+    displayName: Terraform Install, init, fmt, validate and plan
+
+    jobs:
+      - job: terraform_install_initfmtvalidateplan
+        displayName: Terraform Install, init, fmt, validate and plan
+        steps:
+        - task: Bash@3
+          inputs:
+            targetType: 'inline'
+            script: |
+              sudo apt-get update
+              sudo apt-get install -y unzip
+              unzip -v
+
+        - task: TerraformInstaller@1
+          inputs:
+            terraformVersion: '1.5.7'
+        
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
+            backendServiceArm: '$(serviceConnection)'
+            backendAzureRmResourceGroupName: '$(resourceGroup)'
+            backendAzureRmStorageAccountName: '$(storageAccount)'
+            backendAzureRmContainerName: '$(containerName)'
+            backendAzureRmKey: '${{ parameters.environment }}.tfstate'
+        
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'custom'
+            workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
+            outputTo: 'console'
+            customCommand: 'terraform fmt -check -recursive'
+            environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'validate'
+            workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
+
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'plan'
+            workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
+            environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
+  - stage: terraform_scanning
+    displayName: Terraform Scanning
+    jobs:
+      - job: terraform_scanning
+        displayName: Terraform Scanning
+        steps:
+        - task: Bash@3
+          inputs:
+            targetType: 'inline'
+            script: |
+              set -e
+                          
+              echo "Installing TFLint..."
+              
+              curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+              
+              echo "TFLint version:"
+              tflint --version
+
+        - task: Bash@3
+          displayName: tflint scanning
+          inputs:
+           targetType: 'inline'
+           script: |
+              tflint --init
+               tflint --recursive
+
+        - task: Bash@3
+          inputs:
+            targetType: 'inline'
+            script: 'curl -s https://raw.githubusercontent.com/aquasecurity/tfsec/master/scripts/install_linux.sh | bash'
+        - task: Bash@3
+          inputs:
+            targetType: 'inline'
+            script: 'tfsec --version'
+
+        - task: Bash@3
+          inputs:
+            targetType: 'inline'
+            script: 'tfsec .'
+
+  - stage: manual_approval
+    displayName: Manual Approval
+    dependsOn: terraform_scanning
+    jobs:
+      - job: manual_approval
+        displayName: Manual Approval
+        pool: server
+        steps:
+        - task: ManualValidation@1
+          inputs:
+            notifyUsers: 'paras.tayde11@gmail.com'
+            approvers: 'paras.tayde11@gmail.com'
+            onTimeout: 'reject'
+                
+
+  - stage: terraform_init_apply
+    displayName: Terraform init apply
+    dependsOn: manual_approval
+    jobs:
+      - job: terraform_init_apply
+        displayName: Terraform init apply
+        steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
+            backendServiceArm: 'Git-Flow-Service-Connection'
+            backendAzureRmResourceGroupName: '$(resourceGroup)'
+            backendAzureRmStorageAccountName: '$(storageAccount)'
+            backendAzureRmContainerName: '$(containerName)'
+            backendAzureRmKey: '${{ parameters.environment }}.tfstate'
+
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'apply'
+            workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
+            environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
