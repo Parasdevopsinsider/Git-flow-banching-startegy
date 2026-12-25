@@ -2,6 +2,7 @@ trigger:
  branches:
    include:
      - main
+     - feature/*
 
 pool: gitflow_pool
 
@@ -40,7 +41,7 @@ stages:
 
         - task: TerraformInstaller@1
           inputs:
-            terraformVersion: '1.5.7'
+            terraformVersion: '1.11.1'
         
         - task: TerraformTask@5
           inputs:
@@ -75,6 +76,7 @@ stages:
             environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
   - stage: terraform_scanning
     displayName: Terraform Scanning
+    dependsOn: terraform_install_initfmtvalidateplan
     jobs:
       - job: terraform_scanning
         displayName: Terraform Scanning
