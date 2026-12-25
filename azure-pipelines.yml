@@ -90,17 +90,23 @@ stages:
               set -e
                           
               echo "Installing TFLint..."
-              
-              curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
-              
-              echo "TFLint version:"
-              tflint --version
+              TFLINT_VERSION="0.66.0"
+
+              curl -fSL \
+                "https://github.com/terraform-linters/tflint/releases/download/v${TFLINT_VERSION}/tflint_linux_amd64.zip" \
+                -o tflint.zip
+        
+              unzip -o tflint.zip -d /tmp/tflint
+        
+              sudo install -m 755 /tmp/tflint/tflint /usr/local/bin/tflint
 
         - task: Bash@3
           displayName: tflint scanning
           inputs:
            targetType: 'inline'
            script: |
+              set -e
+              cd "$(System.DefaultWorkingDirectory)"
               tflint --init
                tflint --recursive
 
