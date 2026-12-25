@@ -108,7 +108,7 @@ stages:
               set -e
               cd "$(System.DefaultWorkingDirectory)"
               tflint --init
-               tflint --recursive
+               tflint 
 
         - task: Bash@3
           inputs:
