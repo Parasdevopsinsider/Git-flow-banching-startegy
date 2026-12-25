@@ -7,6 +7,7 @@ trigger:
 pool: gitflow_pool
 
 variables:
+  environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
   serviceConnection: 'Git-Flow-Service-Connection'
   resourceGroup: 'rg-state-001'
   storageAccount: 'tfstate002'
@@ -53,7 +54,7 @@ stages:
             backendAzureRmStorageAccountName: '$(storageAccount)'
             backendAzureRmContainerName: '$(containerName)'
             backendAzureRmKey: '${{ parameters.environment }}.tfstate'
-        
+            backendAzureRmUseIdTokenGeneration: true
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
@@ -74,6 +75,7 @@ stages:
             command: 'plan'
             workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
             environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
+            environmentAzureRmUseIdTokenGeneration: true
   - stage: terraform_scanning
     displayName: Terraform Scanning
     dependsOn: terraform_install_initfmtvalidateplan
@@ -148,10 +150,11 @@ stages:
             backendAzureRmStorageAccountName: '$(storageAccount)'
             backendAzureRmContainerName: '$(containerName)'
             backendAzureRmKey: '${{ parameters.environment }}.tfstate'
-
+            backendAzureRmUseIdTokenGeneration: true
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
             command: 'apply'
             workingDirectory: '$(System.DefaultWorkingDirectory)/env/${{ parameters.environment }}'
-            environmentServiceNameAzureRM: 'Git-Flow-Service-Connection'
+            environmentServiceNameAzureRM: '$(serviceConnection)'
+            environmentAzureRmUseIdTokenGeneration: true
